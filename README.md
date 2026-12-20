@@ -187,6 +187,19 @@ docker run -d --name homelab-diagram -p 8080:8080 -e HOMELAB_MCP_TOKEN=paste-you
 
 With Compose, put `HOMELAB_MCP_TOKEN: "<your token>"` under `environment:`. The log then says `MCP at /mcp with the token`. Clients send the token as a header: `claude mcp add --transport http homelab-diagram https://diagram.example.com/mcp --header "Authorization: Bearer <your token>"`; for Claude Desktop, `--url` is the server's address and `"env": { "HOMELAB_MCP_TOKEN": "<your token>" }` goes next to `args`. Each browser enters the token once in **Connect an assistant** before its tab takes calls. The token is the same for everyone who has it, so this is for a server you use alone or share with people you trust. Behind a reverse proxy, the tab talks to the server over a WebSocket: Caddy and Traefik pass it on, in Nginx Proxy Manager turn on **Websockets Support**.
 
+### Embed the editor in another page
+
+A page of your own (a Home Assistant panel, a wiki, an intranet) can show the editor in a frame of the **same origin** and keep its diagram for it, so every device that opens the page sees the same one. Serve the static web zip from that origin (with its `<base href>` set to the folder) and, before the editor starts, set a host object on the page or on the frame's window:
+
+```js
+window.homelabDiagramHost = {
+  async get(key) { /* return the text saved for key, or null */ },
+  async set(key, value) { /* save the text for key */ },
+};
+```
+
+The editor then reads and writes its autosave (key `autosave`, a JSON text with `Project`, the project file as text, `FileName` and `Dirty`) through it instead of the browser's IndexedDB. Without a host nothing changes. A frame of another origin can't reach its parent, so a page elsewhere never becomes the host. [ha-homelab-diagram](https://github.com/cyrilknops/ha-homelab-diagram) uses this to save diagrams in Home Assistant.
+
 ## Your data stays with you
 
 - The editor runs in your browser, also on the online version. Your diagram is autosaved in the browser and in the `.homelab.json` files you save; it is not uploaded anywhere.

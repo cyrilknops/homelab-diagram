@@ -1072,7 +1072,26 @@ function db() {
   });
 }
 
+/** Optional host storage. A page that embeds the editor in a frame of the same origin (Home Assistant, a wiki, an
+ *  intranet) can keep the editor's saved state for it, so every device that opens that page sees the same diagram.
+ *  The page sets, on itself or on the frame's window, before the editor starts:
+ *    window.homelabDiagramHost = { get(key) => Promise<string|null>, set(key, value) => Promise<void> }
+ *  The editor then reads and writes its autosave there instead of in this browser's IndexedDB. The value is the
+ *  editor's own text (today the key "autosave" with { Project, FileName, Dirty }); a host keeps it as it is or
+ *  stores the project in it. A cross-origin parent can't be read, so it never acts as a host. */
+function host() {
+  try {
+    const own = globalThis.homelabDiagramHost;
+    if (own) return own;
+    return window.parent !== window ? (window.parent.homelabDiagramHost ?? null) : null;
+  } catch {
+    return null;   // a parent of another origin
+  }
+}
+
 export async function idbGet(key) {
+  const h = host();
+  if (h?.get) return (await h.get(key)) ?? null;
   const d = await db();
   return new Promise((ok, fail) => {
     const r = d.transaction('kv').objectStore('kv').get(key);
@@ -1082,6 +1101,8 @@ export async function idbGet(key) {
 }
 
 export async function idbSet(key, value) {
+  const h = host();
+  if (h?.set) { await h.set(key, value); return true; }
   const d = await db();
   return new Promise((ok, fail) => {
     const tx = d.transaction('kv', 'readwrite');
